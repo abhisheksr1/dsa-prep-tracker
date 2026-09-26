@@ -1,0 +1,68 @@
+# DSA Prep Tracker
+
+Solo LeetCode practice log. You record questions you have solved, group them into company roadmaps, and a spaced-repetition schedule tells you when to try them again.
+
+## Layout
+
+- `backend/` — FastAPI, SQLModel, Alembic, and the pure scheduler in `app/srs/algorithm.py`
+- `frontend/` — React + Vite
+
+Python is managed with uv. `uv init` created the backend project and `.venv`. Dependencies live in that environment after `uv sync`.
+
+## Local API
+
+```bash
+cd backend
+cp .env.example .env
+uv sync --native-tls
+uv run --native-tls uvicorn app.main:app --reload
+```
+
+The example `.env` uses a local SQLite file so the app runs before Supabase is connected. Tables are created automatically for SQLite. For Postgres, point `DATABASE_URL` at Supabase and run:
+
+```bash
+uv run --native-tls alembic upgrade head
+```
+
+Use the Supabase **direct** connection on port `5432` (`db.<project-ref>.supabase.co`). Change the scheme to `postgresql+psycopg://`. Do not use the transaction pooler on port `6543`.
+
+```bash
+uv run --native-tls pytest
+```
+
+## Local UI
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open `http://localhost:5173`. The dev server proxies `/api` to `http://127.0.0.1:8000`.
+
+## Schedule
+
+The first three successful reviews use a fixed ladder: 1 day, 7 days, then 30 days. From the fourth Good review on, the interval is the previous interval times the ease factor. Ease starts at 2.5 and moves with Again / Hard / Good / Easy the way Anki’s SM-2 variant does. Again restarts the ladder at 1 day.
+
+## Daily digest
+
+Set `RESEND_API_KEY`, `RESEND_FROM`, and `SCHEDULER_ENABLED=true`. The process checks every hour and sends one email per user after `digest_hour` in that user’s timezone. A second scan on the same local day does not send again.
+
+You can trigger it by hand:
+
+```bash
+curl -X POST "http://127.0.0.1:8000/api/internal/review-scan?force=true" \
+  -H "X-Cron-Secret: $CRON_SECRET"
+```
+
+`force=true` skips the hour check. It still respects the one-email-per-day log.
+
+## Deploy
+
+- **Database:** Supabase Postgres. Set `DATABASE_URL` to the direct connection string with the `postgresql+psycopg` driver. Run `alembic upgrade head` once on that database.
+- **API:** Railway or Render, as an always-on web service, so APScheduler keeps running. Start command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`. Set `SCHEDULER_ENABLED=true`.
+- **Frontend:** Vercel. Set `VITE_API_URL` to the public API origin, including no trailing slash, for example `https://your-api.up.railway.app`. The client calls `${VITE_API_URL}/api/...`.
+- **CORS:** `CORS_ORIGINS` must include the Vercel origin.
+- **Email:** `RESEND_API_KEY` and a verified `RESEND_FROM` address.
+- **Links in the digest:** `APP_URL` is the Vercel origin. Review links look like `{APP_URL}/questions/{id}`.
+- **Cron fallback:** if the host sleeps, call `POST /api/internal/review-scan` hourly with header `X-Cron-Secret` set to `CRON_SECRET`, and you can leave the in-process scheduler off.

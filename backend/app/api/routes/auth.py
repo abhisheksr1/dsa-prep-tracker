@@ -1,0 +1,31 @@
+from fastapi import APIRouter, Depends
+from sqlmodel import Session
+
+from app.api.deps import get_current_user
+from app.core.database import get_session
+from app.core.security import create_access_token
+from app.models import User
+from app.schemas import LoginRequest, TokenResponse, UserCreate, UserRead
+from app.services.accounts import authenticate, register_user
+
+router = APIRouter(prefix="/auth", tags=["auth"])
+
+
+def _user_read(user: User) -> UserRead:
+    return UserRead(id=user.id, email=user.email, timezone=user.timezone, digest_hour=user.digest_hour)
+
+
+@router.post("/register", response_model=UserRead, status_code=201)
+def register(body: UserCreate, session: Session = Depends(get_session)) -> UserRead:
+    return _user_read(register_user(session, body.email, body.password))
+
+
+@router.post("/login", response_model=TokenResponse)
+def login(body: LoginRequest, session: Session = Depends(get_session)) -> TokenResponse:
+    user = authenticate(session, body.email, body.password)
+    return TokenResponse(access_token=create_access_token(user.id))
+
+
+@router.get("/me", response_model=UserRead)
+def me(user: User = Depends(get_current_user)) -> UserRead:
+    return _user_read(user)
