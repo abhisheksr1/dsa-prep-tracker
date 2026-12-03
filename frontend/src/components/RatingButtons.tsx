@@ -1,7 +1,8 @@
 import { FormEvent, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api/client";
-import type { Question, Rating } from "../api/types";
+import type { Question, Rating, ReviewState } from "../api/types";
+import { nextIntervalDays, reminderText } from "../srs";
 
 const RATINGS: { id: Rating; label: string }[] = [
   { id: "again", label: "Again" },
@@ -10,11 +11,11 @@ const RATINGS: { id: Rating; label: string }[] = [
   { id: "easy", label: "Easy" },
 ];
 
-export function RatingButtons({ questionId }: { questionId: string }) {
+export function RatingButtons({ questionId, review }: { questionId: string; review: ReviewState | null }) {
   const queryClient = useQueryClient();
   const [notes, setNotes] = useState("");
   const [error, setError] = useState("");
-  const review = useMutation({
+  const reviewMutation = useMutation({
     mutationFn: (rating: Rating) =>
       api<Question>(`/api/questions/${questionId}/reviews`, {
         method: "POST",
@@ -40,17 +41,22 @@ export function RatingButtons({ questionId }: { questionId: string }) {
         <textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows={3} />
       </label>
       <div className="rating-row">
-        {RATINGS.map((rating) => (
-          <button
-            key={rating.id}
-            type="button"
-            className={rating.id === "good" ? "primary" : "ghost"}
-            disabled={review.isPending}
-            onClick={() => review.mutate(rating.id)}
-          >
-            {rating.label}
-          </button>
-        ))}
+        {RATINGS.map((rating) => {
+          const hint = reminderText(nextIntervalDays(review, rating.id));
+          return (
+            <button
+              key={rating.id}
+              type="button"
+              className={`rate rate-${rating.id}`}
+              title={hint}
+              disabled={reviewMutation.isPending}
+              onClick={() => reviewMutation.mutate(rating.id)}
+            >
+              {rating.label}
+              <span className="tip">{hint}</span>
+            </button>
+          );
+        })}
       </div>
       {error ? <p className="error">{error}</p> : null}
     </form>

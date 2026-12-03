@@ -115,6 +115,104 @@ def test_roadmap_order_survives_replace():
     assert [item["question"]["id"] for item in again.json()["items"]] == ordered
 
 
+def test_csv_import_creates_tags_and_skips_known_urls():
+    headers = auth_header("importer@example.com")
+    http = client()
+    existing = http.post("/api/tags", headers=headers, json={"name": "Array"})
+    assert existing.status_code == 201
+    csv_text = (
+        "title,url,difficulty,tags,companies,frequency\n"
+        "Two Sum,https://leetcode.com/problems/two-sum/,Easy,\"Array, Hash Table\",Google,90.2\n"
+        "Bad Row,https://leetcode.com/problems/bad/,fierce,DP,,1\n"
+        "Two Sum Again,https://leetcode.com/problems/two-sum/,easy,Array,,1\n"
+        "Course Schedule,https://leetcode.com/problems/course-schedule/,medium,Graph;DFS,Amazon;Meta,40\n"
+    )
+    imported = http.post(
+        "/api/questions/import",
+        headers=headers,
+        files={"file": ("questions.csv", csv_text, "text/csv")},
+    )
+    assert imported.status_code == 200, imported.text
+    body = imported.json()
+    assert body["created"] == 2
+    assert body["skipped"] == 1
+    assert body["errors"] == [{"row": 3, "message": "Difficulty must be easy, medium, or hard."}]
+
+    listed = http.get("/api/questions", headers=headers)
+    titles = {item["title"]: item for item in listed.json()}
+    assert set(titles) == {"Two Sum", "Course Schedule"}
+    assert [tag["name"] for tag in titles["Two Sum"]["tags"]] == ["Array", "Hash Table"]
+    assert titles["Two Sum"]["tags"][0]["id"] == existing.json()["id"]
+    assert [company["name"] for company in titles["Two Sum"]["companies"]] == ["Google"]
+    assert [tag["name"] for tag in titles["Course Schedule"]["tags"]] == ["DFS", "Graph"]
+    assert [company["name"] for company in titles["Course Schedule"]["companies"]] == ["Amazon", "Meta"]
+
+    again = http.post(
+        "/api/questions/import",
+        headers=headers,
+        files={"file": ("questions.csv", csv_text, "text/csv")},
+    )
+    assert again.status_code == 200, again.text
+    assert again.json()["created"] == 0
+    assert again.json()["skipped"] == 3
+
+
+def test_csv_import_applies_selected_company_to_every_row():
+    headers = auth_header("importer-company@example.com")
+    http = client()
+    company_id = http.post("/api/companies", headers=headers, json={"name": "Stripe"}).json()["id"]
+    csv_text = (
+        "title,url,difficulty,companies\n"
+        "Two Sum,https://leetcode.com/problems/two-sum/,easy,Google\n"
+        "Course Schedule,https://leetcode.com/problems/course-schedule/,medium,\n"
+    )
+    imported = http.post(
+        "/api/questions/import",
+        headers=headers,
+        data={"company_id": company_id},
+        files={"file": ("questions.csv", csv_text, "text/csv")},
+    )
+    assert imported.status_code == 200, imported.text
+    assert imported.json()["created"] == 2
+
+    listed = http.get("/api/questions", headers=headers)
+    titles = {item["title"]: item for item in listed.json()}
+    assert [company["name"] for company in titles["Two Sum"]["companies"]] == ["Google", "Stripe"]
+    assert [company["name"] for company in titles["Course Schedule"]["companies"]] == ["Stripe"]
+
+    meta_id = http.post("/api/companies", headers=headers, json={"name": "Meta"}).json()["id"]
+    again = http.post(
+        "/api/questions/import",
+        headers=headers,
+        data={"company_id": meta_id},
+        files={"file": ("questions.csv", "title,url,difficulty\nTwo Sum,https://leetcode.com/problems/two-sum/,easy\n", "text/csv")},
+    )
+    assert again.status_code == 200, again.text
+    assert again.json()["created"] == 0
+    assert again.json()["skipped"] == 1
+    refreshed = {item["title"]: item for item in http.get("/api/questions", headers=headers).json()}
+    assert [company["name"] for company in refreshed["Two Sum"]["companies"]] == ["Google", "Meta", "Stripe"]
+
+    missing = http.post(
+        "/api/questions/import",
+        headers=headers,
+        data={"company_id": "00000000-0000-0000-0000-000000000000"},
+        files={"file": ("questions.csv", csv_text, "text/csv")},
+    )
+    assert missing.status_code == 404
+
+
+def test_csv_import_rejects_a_file_without_required_columns():
+    headers = auth_header("importer-bad@example.com")
+    response = client().post(
+        "/api/questions/import",
+        headers=headers,
+        files={"file": ("questions.csv", "frequency,acceptance\n1,2\n", "text/csv")},
+    )
+    assert response.status_code == 422
+    assert "title" in response.json()["detail"]
+
+
 def test_dashboard_counts_today_review():
     headers = auth_header("dash@example.com")
     http = client()
@@ -146,3 +244,78 @@ def test_dashboard_counts_today_review():
     assert dp["total"] == 1
     assert dp["learning"] == 1
     assert dp["mastered"] == 0
+
+
+def test_company_plan_revisions_replace_the_fixed_ladder():
+    headers = auth_header("plan@example.com")
+    http = client()
+    company_id = http.post("/api/companies", headers=headers, json={"name": "Google"}).json()["id"]
+    question_id = http.post(
+        "/api/questions",
+        headers=headers,
+        json={
+            "title": "Two Sum",
+            "url": "https://leetcode.com/problems/two-sum/",
+            "difficulty": "easy",
+        },
+    ).json()["id"]
+    added = http.put(
+        f"/api/companies/{company_id}/roadmap",
+        headers=headers,
+        json={"question_ids": [question_id]},
+    )
+    assert added.json()["schedule"]["duration_days"] is None
+    saved = http.put(
+        f"/api/companies/{company_id}/roadmap/schedule",
+        headers=headers,
+        json={"duration_days": 30, "revision_count": 2},
+    )
+    assert saved.status_code == 200, saved.text
+    body = saved.json()
+    assert body["schedule"]["revision_days"] == [15, 30]
+    assert body["items"][0]["question"]["step"] == "First attempt"
+    assert body["items"][0]["question"]["is_due"] is True
+
+    def review():
+        response = http.post(
+            f"/api/questions/{question_id}/reviews",
+            headers=headers,
+            json={"rating": "good"},
+        )
+        assert response.status_code == 200, response.text
+        return response.json()["review_state"]
+
+    assert review()["interval_days"] == 15
+    assert review()["interval_days"] == 30
+    finished = review()
+    assert finished["due_at"] is None
+    assert review()["interval_days"] == 1
+
+
+def test_csv_import_adds_rows_to_the_company_plan():
+    headers = auth_header("plan-import@example.com")
+    http = client()
+    company_id = http.post("/api/companies", headers=headers, json={"name": "Stripe"}).json()["id"]
+    http.put(
+        f"/api/companies/{company_id}/roadmap/schedule",
+        headers=headers,
+        json={"duration_days": 30, "revision_count": 1},
+    )
+    csv_text = (
+        "title,url,difficulty\n"
+        "Two Sum,https://leetcode.com/problems/two-sum/,easy\n"
+        "Three Sum,https://leetcode.com/problems/3sum/,medium\n"
+    )
+    imported = http.post(
+        f"/api/companies/{company_id}/roadmap/import",
+        headers=headers,
+        files={"file": ("stripe.csv", csv_text, "text/csv")},
+    )
+    assert imported.status_code == 200, imported.text
+    body = imported.json()
+    assert body["created"] == 2
+    assert body["added"] == 2
+    assert [item["question"]["title"] for item in body["roadmap"]["items"]] == ["Two Sum", "Three Sum"]
+    assert body["roadmap"]["schedule"]["revision_days"] == [30]
+    assert body["roadmap"]["items"][0]["question"]["step"] == "First attempt"
+    assert body["roadmap"]["items"][1]["question"]["step"] == "First attempt"

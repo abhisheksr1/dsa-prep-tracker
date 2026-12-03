@@ -54,9 +54,37 @@ export interface Question {
   recent_logs: ReviewLog[];
 }
 
+export interface RoadmapSchedule {
+  started_on: string | null;
+  duration_days: number | null;
+  revision_count: number;
+  revision_days: number[];
+  ends_on: string | null;
+}
+
 export interface Roadmap {
   company_id: string;
-  items: { position: number; question: { id: string; title: string; url: string; difficulty: Difficulty; due_at: string | null; is_due: boolean } }[];
+  schedule: RoadmapSchedule;
+  items: {
+    position: number;
+    question: {
+      id: string;
+      title: string;
+      url: string;
+      difficulty: Difficulty;
+      due_at: string | null;
+      is_due: boolean;
+      step: string | null;
+    };
+  }[];
+}
+
+export interface RoadmapImportResult {
+  created: number;
+  added: number;
+  skipped: number;
+  errors: ImportRowError[];
+  roadmap: Roadmap;
 }
 
 export interface Summary {
@@ -69,6 +97,17 @@ export interface Summary {
 export interface HeatCell {
   date: string;
   count: number;
+}
+
+export interface ImportRowError {
+  row: number;
+  message: string;
+}
+
+export interface QuestionImportResult {
+  created: number;
+  skipped: number;
+  errors: ImportRowError[];
 }
 
 export interface TagMastery {

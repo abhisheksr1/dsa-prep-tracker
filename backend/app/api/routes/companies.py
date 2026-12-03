@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, File, Response, UploadFile
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
@@ -11,11 +11,13 @@ from app.schemas import (
     CompanyCreate,
     CompanyRead,
     CompanyUpdate,
+    RoadmapImportResult,
     RoadmapRead,
     RoadmapReplace,
+    RoadmapScheduleWrite,
 )
 from app.services.errors import AppError
-from app.services.roadmaps import get_roadmap, replace_roadmap
+from app.services.roadmaps import get_roadmap, import_csv, replace_roadmap, set_schedule
 
 router = APIRouter(prefix="/companies", tags=["companies"])
 
@@ -109,3 +111,30 @@ def put_roadmap(
     session: Session = Depends(get_session),
 ) -> RoadmapRead:
     return replace_roadmap(session, user, company_id, body.question_ids)
+
+
+@router.put("/{company_id}/roadmap/schedule", response_model=RoadmapRead)
+def put_schedule(
+    company_id: UUID,
+    body: RoadmapScheduleWrite,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> RoadmapRead:
+    return set_schedule(
+        session,
+        user,
+        company_id,
+        body.duration_days,
+        body.revision_count,
+        restart=body.restart,
+    )
+
+
+@router.post("/{company_id}/roadmap/import", response_model=RoadmapImportResult)
+def post_roadmap_import(
+    company_id: UUID,
+    file: UploadFile = File(...),
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> RoadmapImportResult:
+    return import_csv(session, user, company_id, file.file.read())

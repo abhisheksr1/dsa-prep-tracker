@@ -1,7 +1,8 @@
 from collections.abc import Iterator
 from functools import lru_cache
 
-from sqlalchemy import event
+from sqlalchemy import event, text
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine
 
@@ -35,6 +36,24 @@ def init_db() -> None:
 
     if get_settings().database_url.startswith("sqlite"):
         SQLModel.metadata.create_all(get_engine())
+        _ensure_sqlite_columns()
+
+
+def _ensure_sqlite_columns() -> None:
+    statements = (
+        "ALTER TABLE companies ADD COLUMN plan_started_on DATE",
+        "ALTER TABLE companies ADD COLUMN plan_duration_days INTEGER",
+        "ALTER TABLE companies ADD COLUMN revision_count INTEGER NOT NULL DEFAULT 2",
+        "ALTER TABLE roadmap_items ADD COLUMN checkpoints_done INTEGER NOT NULL DEFAULT 0",
+    )
+    engine = get_engine()
+    with engine.connect() as connection:
+        for statement in statements:
+            try:
+                connection.execute(text(statement))
+                connection.commit()
+            except OperationalError:
+                connection.rollback()
 
 
 def get_session() -> Iterator[Session]:

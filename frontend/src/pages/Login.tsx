@@ -3,6 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { api, setToken } from "../api/client";
 import type { User } from "../api/types";
+import { ThemeToggle } from "../theme";
 
 export function Login() {
   const navigate = useNavigate();
@@ -37,10 +38,30 @@ export function Login() {
 
   return (
     <div className="auth">
-      <form className="card auth-card" onSubmit={onSubmit}>
-        <p className="eyebrow">Solo practice log</p>
+      <div className="auth-brand">
+        <div className="brand">
+          <span className="logo-mark" aria-hidden="true">
+            {"</>"}
+          </span>
+          <span>
+            <strong>DSA Prep</strong>
+            <small>Practice tracker</small>
+          </span>
+        </div>
         <h1>Remember the pattern, not the solution.</h1>
         <p className="muted">Log a solve, then come back when the schedule says the idea is due again.</p>
+        <ul className="auth-points">
+          <li>A problem list with difficulty, topics, and review dates</li>
+          <li>A daily queue, the way a study plan keeps you honest</li>
+          <li>Streaks and topic mastery from the reviews you log</li>
+        </ul>
+      </div>
+      <form className="card auth-card" onSubmit={onSubmit}>
+        <div className="auth-top">
+          <p className="eyebrow">{mode === "login" ? "Welcome back" : "Create account"}</p>
+          <ThemeToggle compact />
+        </div>
+        <h2>{mode === "login" ? "Log in" : "Start tracking"}</h2>
         <label>
           Email
           <input value={email} onChange={(event) => setEmail(event.target.value)} type="email" required />

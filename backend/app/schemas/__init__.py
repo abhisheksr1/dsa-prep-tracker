@@ -122,6 +122,7 @@ class RoadmapQuestion(BaseModel):
     difficulty: Difficulty
     due_at: datetime | None
     is_due: bool
+    step: str | None = None
 
 
 class RoadmapItemRead(BaseModel):
@@ -129,13 +130,28 @@ class RoadmapItemRead(BaseModel):
     question: RoadmapQuestion
 
 
+class RoadmapScheduleRead(BaseModel):
+    started_on: date | None
+    duration_days: int | None
+    revision_count: int
+    revision_days: list[int]
+    ends_on: date | None
+
+
 class RoadmapRead(BaseModel):
     company_id: UUID
+    schedule: RoadmapScheduleRead
     items: list[RoadmapItemRead]
 
 
 class RoadmapReplace(BaseModel):
     question_ids: list[UUID]
+
+
+class RoadmapScheduleWrite(BaseModel):
+    duration_days: int | None = Field(default=None, ge=1, le=366)
+    revision_count: int = Field(default=2, ge=1, le=2)
+    restart: bool = False
 
 
 class DashboardSummary(BaseModel):
@@ -162,3 +178,22 @@ class TagMastery(BaseModel):
 class DigestRunRead(BaseModel):
     sent: int
     skipped: int
+
+
+class ImportRowError(BaseModel):
+    row: int
+    message: str
+
+
+class QuestionImportResult(BaseModel):
+    created: int
+    skipped: int
+    errors: list[ImportRowError]
+
+
+class RoadmapImportResult(BaseModel):
+    created: int
+    added: int
+    skipped: int
+    errors: list[ImportRowError]
+    roadmap: RoadmapRead

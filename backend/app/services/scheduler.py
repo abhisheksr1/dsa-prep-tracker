@@ -21,7 +21,7 @@ def _scan() -> None:
 
 def start_scheduler() -> BackgroundScheduler:
     scheduler = BackgroundScheduler(timezone="UTC")
-    scheduler.add_job(_scan, "cron", minute=0, id="review-scan", replace_existing=True)
+    scheduler.add_job(_scan, "cron", hour="*/6", minute=0, id="review-scan", replace_existing=True)
     scheduler.start()
     return scheduler
 

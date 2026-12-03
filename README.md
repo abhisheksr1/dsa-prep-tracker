@@ -46,7 +46,7 @@ The first three successful reviews use a fixed ladder: 1 day, 7 days, then 30 da
 
 ## Daily digest
 
-Set `RESEND_API_KEY`, `RESEND_FROM`, and `SCHEDULER_ENABLED=true`. The process checks every hour and sends one email per user after `digest_hour` in that user’s timezone. A second scan on the same local day does not send again.
+Set `RESEND_API_KEY`, `RESEND_FROM`, and `SCHEDULER_ENABLED=true`. The process checks every 6 hours and sends one email per user after `digest_hour` in that user’s timezone. A second scan on the same local day does not send again.
 
 You can trigger it by hand:
 
@@ -65,4 +65,4 @@ curl -X POST "http://127.0.0.1:8000/api/internal/review-scan?force=true" \
 - **CORS:** `CORS_ORIGINS` must include the Vercel origin.
 - **Email:** `RESEND_API_KEY` and a verified `RESEND_FROM` address.
 - **Links in the digest:** `APP_URL` is the Vercel origin. Review links look like `{APP_URL}/questions/{id}`.
-- **Cron fallback:** if the host sleeps, call `POST /api/internal/review-scan` hourly with header `X-Cron-Secret` set to `CRON_SECRET`, and you can leave the in-process scheduler off.
+- **Cron fallback:** if the host sleeps, call `POST /api/internal/review-scan` every 6 hours with header `X-Cron-Secret` set to `CRON_SECRET`, and you can leave the in-process scheduler off.

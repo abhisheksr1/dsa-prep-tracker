@@ -8,6 +8,7 @@ import { QuestionDetail } from "./pages/QuestionDetail";
 import { QuestionForm } from "./pages/QuestionForm";
 import { QuestionList } from "./pages/QuestionList";
 import { RoadmapPage } from "./pages/Roadmap";
+import { ThemeProvider } from "./theme";
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: false } },
@@ -16,6 +17,7 @@ const queryClient = new QueryClient({
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
+      <ThemeProvider>
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<Login />} />
@@ -31,6 +33,7 @@ export function App() {
           </Route>
         </Routes>
       </BrowserRouter>
+      </ThemeProvider>
     </QueryClientProvider>
   );
 }

@@ -128,6 +128,7 @@ export function QuestionForm() {
 
   return (
     <section>
+      <p className="eyebrow">{id ? "Edit" : "New problem"}</p>
       <h1>{id ? "Edit question" : "Add question"}</h1>
       <form className="card form" onSubmit={onSubmit}>
         <label>
@@ -180,7 +181,9 @@ export function QuestionForm() {
           <button className="primary" type="submit" disabled={save.isPending}>
             Save
           </button>
-          <Link to={id ? `/questions/${id}` : "/questions"}>Cancel</Link>
+          <Link className="ghost button" to={id ? `/questions/${id}` : "/questions"}>
+            Cancel
+          </Link>
         </div>
       </form>
     </section>

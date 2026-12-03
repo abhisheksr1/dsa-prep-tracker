@@ -6,6 +6,7 @@ from sqlmodel import Session
 from app.models import ReviewLog, ReviewState, User
 from app.schemas import ReviewLogRead, ReviewResult, ReviewStateRead
 from app.services.questions import get_owned_question
+from app.services.roadmaps import advance_plan_review
 from app.srs.algorithm import INITIAL_EASE, CardState, Rating, schedule_review
 
 
@@ -37,14 +38,18 @@ def record_review(
         repetitions=state.repetitions,
         lapses=state.lapses,
     )
-    result = schedule_review(before, rating, reviewed_at)
     ease_before = state.ease
     interval_before = state.interval_days
-    state.ease = result.ease
-    state.interval_days = result.interval_days
-    state.repetitions = result.repetitions
-    state.lapses = result.lapses
-    state.due_at = result.due_at
+    plan = advance_plan_review(session, user, question.id, reviewed_at)
+    if plan is None:
+        result = schedule_review(before, rating, reviewed_at)
+        state.ease = result.ease
+        state.interval_days = result.interval_days
+        state.repetitions = result.repetitions
+        state.lapses = result.lapses
+        state.due_at = result.due_at
+    else:
+        state.due_at, state.interval_days = plan
     state.last_reviewed_at = reviewed_at
     cleaned_notes = notes.strip() if notes else None
     log = ReviewLog(
@@ -54,10 +59,10 @@ def record_review(
         notes=cleaned_notes or None,
         reviewed_at=reviewed_at,
         ease_before=ease_before,
-        ease_after=result.ease,
+        ease_after=state.ease,
         interval_before=interval_before,
-        interval_after=result.interval_days,
-        repetitions_after=result.repetitions,
+        interval_after=state.interval_days,
+        repetitions_after=state.repetitions,
     )
     session.add(state)
     session.add(log)

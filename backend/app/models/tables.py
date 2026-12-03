@@ -52,6 +52,9 @@ class Company(SQLModel, table=True):
         sa_column=Column(Uuid(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     )
     name: str = Field(sa_column=Column(String(120), nullable=False))
+    plan_started_on: date | None = Field(default=None, sa_column=Column(Date, nullable=True))
+    plan_duration_days: int | None = Field(default=None)
+    revision_count: int = Field(default=2)
 
 
 class Question(SQLModel, table=True):
@@ -137,6 +140,7 @@ class RoadmapItem(SQLModel, table=True):
         )
     )
     position: int
+    checkpoints_done: int = Field(default=0)
 
 
 class ReviewState(SQLModel, table=True):

@@ -1,13 +1,22 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, File, Form, Response, UploadFile
 from sqlmodel import Session
 
 from app.api.deps import get_current_user
 from app.core.database import get_session
-from app.models import Difficulty, ReviewLog, User
-from app.schemas import QuestionCreate, QuestionRead, QuestionUpdate, ReviewCreate, ReviewLogRead, ReviewResult
+from app.models import Company, Difficulty, ReviewLog, User
+from app.schemas import (
+    QuestionCreate,
+    QuestionImportResult,
+    QuestionRead,
+    QuestionUpdate,
+    ReviewCreate,
+    ReviewLogRead,
+    ReviewResult,
+)
 from app.services.errors import AppError
+from app.services.imports import import_questions
 from app.services.questions import (
     _log_read,
     create_question,
@@ -66,6 +75,21 @@ def post_question(
         company_ids=body.company_ids,
     )
     return serialize_questions(session, user, [question], include_logs=False)[0]
+
+
+@router.post("/import", response_model=QuestionImportResult)
+def post_question_import(
+    file: UploadFile = File(...),
+    company_id: UUID | None = Form(None),
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> QuestionImportResult:
+    company = None
+    if company_id is not None:
+        company = session.get(Company, company_id)
+        if company is None or company.user_id != user.id:
+            raise AppError("Company not found.", status_code=404)
+    return import_questions(session, user, file.file.read(), company)
 
 
 @router.get("/{question_id}", response_model=QuestionRead)
