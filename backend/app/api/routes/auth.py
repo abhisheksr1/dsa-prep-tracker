@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from sqlmodel import Session
 
 from app.api.deps import get_current_user
@@ -7,6 +7,7 @@ from app.core.security import create_access_token
 from app.models import User
 from app.schemas import LoginRequest, TokenResponse, UserCreate, UserRead
 from app.services.accounts import authenticate, register_user
+from app.services.rate_limit import enforce_signup_limit
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -16,7 +17,8 @@ def _user_read(user: User) -> UserRead:
 
 
 @router.post("/register", response_model=UserRead, status_code=201)
-def register(body: UserCreate, session: Session = Depends(get_session)) -> UserRead:
+def register(body: UserCreate, request: Request, session: Session = Depends(get_session)) -> UserRead:
+    enforce_signup_limit(request)
     return _user_read(register_user(session, body.email, body.password))
 
 

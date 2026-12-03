@@ -6,6 +6,7 @@ os.environ["CRON_SECRET"] = "test-cron-secret"
 os.environ["SCHEDULER_ENABLED"] = "false"
 os.environ["RESEND_API_KEY"] = ""
 os.environ["APP_URL"] = "http://localhost:5173"
+os.environ["SIGNUP_RATE_LIMIT"] = "1000"
 
 from fastapi.testclient import TestClient
 

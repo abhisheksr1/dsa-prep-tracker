@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     resend_from: str = "DSA Prep <onboarding@resend.dev>"
     cron_secret: str = "dev-cron-secret"
     scheduler_enabled: bool = True
+    signup_rate_limit: int = 5
+    signup_rate_window_seconds: int = 3600
 
     @property
     def cors_origin_list(self) -> list[str]:
