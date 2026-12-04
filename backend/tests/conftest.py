@@ -7,6 +7,9 @@ os.environ["SCHEDULER_ENABLED"] = "false"
 os.environ["RESEND_API_KEY"] = ""
 os.environ["APP_URL"] = "http://localhost:5173"
 os.environ["SIGNUP_RATE_LIMIT"] = "1000"
+os.environ["LOGIN_RATE_LIMIT"] = "1000"
+os.environ["TRUSTED_PROXY_HOPS"] = "0"
+os.environ["EXPOSE_API_DOCS"] = "false"
 
 from fastapi.testclient import TestClient
 

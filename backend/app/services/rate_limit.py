@@ -1,3 +1,4 @@
+import ipaddress
 import time
 from collections import defaultdict, deque
 
@@ -13,27 +14,84 @@ def reset_signup_limits() -> None:
     _hits.clear()
 
 
-def client_address(request: Request) -> str:
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        first = forwarded.split(",")[0].strip()
-        if first:
-            return first
-    if request.client is None:
+def _peer(request: Request) -> str:
+    if request.client is None or not request.client.host:
         return "unknown"
     return request.client.host
 
 
-def enforce_signup_limit(request: Request) -> None:
-    settings = get_settings()
-    limit = settings.signup_rate_limit
+def _is_ip(value: str) -> bool:
+    try:
+        ipaddress.ip_address(value)
+    except ValueError:
+        return False
+    return True
+
+
+def client_address(request: Request) -> str:
+    """Return the client address a rate limit can trust.
+
+    The leftmost X-Forwarded-For entry is chosen by the caller, so it is ignored.
+    With trusted_proxy_hops=1, only the rightmost entry counts: that is the
+    address the reverse proxy appended from the TCP connection.
+    """
+    peer = _peer(request)
+    hops = get_settings().trusted_proxy_hops
+    if hops <= 0:
+        return peer
+    forwarded = request.headers.get("x-forwarded-for")
+    if not forwarded:
+        return peer
+    parts = [item.strip() for item in forwarded.split(",") if item.strip()]
+    if len(parts) < hops:
+        return peer
+    host = parts[-hops].split("%", 1)[0]
+    if host.startswith("[") and "]" in host:
+        host = host[1 : host.index("]")]
+    elif host.count(":") == 1 and host.rsplit(":", 1)[1].isdigit():
+        host = host.rsplit(":", 1)[0]
+    if not _is_ip(host):
+        return peer
+    return host
+
+
+def _enforce(bucket_key: str, limit: int, window_seconds: int, message: str) -> None:
     if limit <= 0:
         return
     now = time.monotonic()
-    bucket = _hits[client_address(request)]
-    cutoff = now - settings.signup_rate_window_seconds
+    bucket = _hits[bucket_key]
+    cutoff = now - window_seconds
     while bucket and bucket[0] <= cutoff:
         bucket.popleft()
     if len(bucket) >= limit:
-        raise AppError("Too many signups from this network. Try again later.", status_code=429)
+        raise AppError(message, status_code=429)
     bucket.append(now)
+
+
+def enforce_signup_limit(request: Request) -> None:
+    settings = get_settings()
+    _enforce(
+        f"signup:{client_address(request)}",
+        settings.signup_rate_limit,
+        settings.signup_rate_window_seconds,
+        "Too many signups from this network. Try again later.",
+    )
+
+
+def enforce_login_limit(request: Request, email: str) -> None:
+    settings = get_settings()
+    address = client_address(request)
+    identity = email.strip().lower()[:255]
+    message = "Too many login attempts. Try again later."
+    _enforce(
+        f"login-ip:{address}",
+        settings.login_rate_limit,
+        settings.login_rate_window_seconds,
+        message,
+    )
+    _enforce(
+        f"login-email:{identity}",
+        settings.login_rate_limit,
+        settings.login_rate_window_seconds,
+        message,
+    )

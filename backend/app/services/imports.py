@@ -150,6 +150,21 @@ def _ensure(session: Session, model: type[Tag] | type[Company], user_id, cache: 
     return created
 
 
+def read_bounded(upload, limit: int = MAX_BYTES) -> bytes:
+    """Read an upload in chunks and stop once it passes the cap."""
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        block = upload.read(64 * 1024)
+        if not block:
+            break
+        total += len(block)
+        if total > limit:
+            raise AppError("CSV must be 1 MB or smaller.", status_code=422)
+        chunks.append(block)
+    return b"".join(chunks)
+
+
 def _decoded_rows(raw: bytes) -> tuple[list[_Row], list[ImportRowError]]:
     if len(raw) > MAX_BYTES:
         raise AppError("CSV must be 1 MB or smaller.", status_code=422)

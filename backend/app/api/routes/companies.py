@@ -17,6 +17,7 @@ from app.schemas import (
     RoadmapScheduleWrite,
 )
 from app.services.errors import AppError
+from app.services.imports import read_bounded
 from app.services.roadmaps import get_roadmap, import_csv, replace_roadmap, set_schedule
 
 router = APIRouter(prefix="/companies", tags=["companies"])
@@ -137,4 +138,4 @@ def post_roadmap_import(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> RoadmapImportResult:
-    return import_csv(session, user, company_id, file.file.read())
+    return import_csv(session, user, company_id, read_bounded(file.file))

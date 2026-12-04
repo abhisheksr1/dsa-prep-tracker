@@ -24,7 +24,7 @@ The example `.env` uses a local SQLite file so the app runs before Supabase is c
 uv run --native-tls alembic upgrade head
 ```
 
-Use the Supabase **direct** connection on port `5432` (`db.<project-ref>.supabase.co`). Change the scheme to `postgresql+psycopg://`. Do not use the transaction pooler on port `6543`.
+Use the Supabase **session pooler** on port `5432` (`aws-0-<region>.pooler.supabase.com`) with username `postgres.<project-ref>` and `sslmode=require`. Change the scheme to `postgresql+psycopg://`. The direct host `db.<project-ref>.supabase.co` is IPv6-only, so it fails on typical app hosts. Do not use the transaction pooler on port `6543`.
 
 ```bash
 uv run --native-tls pytest
@@ -59,10 +59,11 @@ curl -X POST "http://127.0.0.1:8000/api/internal/review-scan?force=true" \
 
 ## Deploy
 
-- **Database:** Supabase Postgres. Set `DATABASE_URL` to the direct connection string with the `postgresql+psycopg` driver. Run `alembic upgrade head` once on that database.
-- **API:** Railway or Render, as an always-on web service, so APScheduler keeps running. Start command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`. Set `SCHEDULER_ENABLED=true`.
-- **Frontend:** Vercel. Set `VITE_API_URL` to the public API origin, including no trailing slash, for example `https://your-api.up.railway.app`. The client calls `${VITE_API_URL}/api/...`.
-- **CORS:** `CORS_ORIGINS` must include the Vercel origin.
-- **Email:** `RESEND_API_KEY` and a verified `RESEND_FROM` address.
-- **Links in the digest:** `APP_URL` is the Vercel origin. Review links look like `{APP_URL}/questions/{id}`.
+The production image serves the React app and the API on one always-on host. The browser calls `/api` on that same origin. Leave `VITE_API_URL` unset.
+
+- **Database:** Supabase Postgres. Set `DATABASE_URL` to the session pooler string (`postgresql+psycopg://postgres.<project-ref>:[password]@aws-0-<region>.pooler.supabase.com:5432/postgres?sslmode=require`). The container also runs `alembic upgrade head` on startup.
+- **Secrets:** set `JWT_SECRET` and `CRON_SECRET` to long random strings. The process exits on Postgres if either is missing, short, or still a placeholder from `.env.example`.
+- **App:** Railway, from the repo root Dockerfile. The service must stay awake so APScheduler can run. Set `SCHEDULER_ENABLED=true`. The image sets `TRUSTED_PROXY_HOPS=1`, so signup and login limits use the client address Railway appends. Leave `EXPOSE_API_DOCS` unset so `/docs` stays off.
+- **Public URL:** set `APP_URL` and `CORS_ORIGINS` to the Railway origin, with no trailing slash. Review links look like `{APP_URL}/questions/{id}`.
+- **Email:** `RESEND_API_KEY` and a verified `RESEND_FROM` address. `onboarding@resend.dev` only delivers to the address on the Resend account.
 - **Cron fallback:** if the host sleeps, call `POST /api/internal/review-scan` every 6 hours with header `X-Cron-Secret` set to `CRON_SECRET`, and you can leave the in-process scheduler off.

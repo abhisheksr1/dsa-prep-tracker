@@ -16,7 +16,7 @@ from app.schemas import (
     ReviewResult,
 )
 from app.services.errors import AppError
-from app.services.imports import import_questions
+from app.services.imports import import_questions, read_bounded
 from app.services.questions import (
     _log_read,
     create_question,
@@ -89,7 +89,7 @@ def post_question_import(
         company = session.get(Company, company_id)
         if company is None or company.user_id != user.id:
             raise AppError("Company not found.", status_code=404)
-    return import_questions(session, user, file.file.read(), company)
+    return import_questions(session, user, read_bounded(file.file), company)
 
 
 @router.get("/{question_id}", response_model=QuestionRead)

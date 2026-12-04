@@ -7,7 +7,7 @@ from app.core.security import create_access_token
 from app.models import User
 from app.schemas import LoginRequest, TokenResponse, UserCreate, UserRead
 from app.services.accounts import authenticate, register_user
-from app.services.rate_limit import enforce_signup_limit
+from app.services.rate_limit import enforce_login_limit, enforce_signup_limit
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -23,7 +23,8 @@ def register(body: UserCreate, request: Request, session: Session = Depends(get_
 
 
 @router.post("/login", response_model=TokenResponse)
-def login(body: LoginRequest, session: Session = Depends(get_session)) -> TokenResponse:
+def login(body: LoginRequest, request: Request, session: Session = Depends(get_session)) -> TokenResponse:
+    enforce_login_limit(request, body.email)
     user = authenticate(session, body.email, body.password)
     return TokenResponse(access_token=create_access_token(user.id))
 
