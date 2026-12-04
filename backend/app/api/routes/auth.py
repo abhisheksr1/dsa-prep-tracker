@@ -5,9 +5,9 @@ from app.api.deps import get_current_user
 from app.core.database import get_session
 from app.core.security import create_access_token
 from app.models import User
-from app.schemas import LoginRequest, TokenResponse, UserCreate, UserRead
-from app.services.accounts import authenticate, register_user
-from app.services.rate_limit import enforce_login_limit, enforce_signup_limit
+from app.schemas import LoginRequest, PasswordChange, TokenResponse, UserCreate, UserRead
+from app.services.accounts import authenticate, change_password, register_user
+from app.services.rate_limit import enforce_login_limit, enforce_password_change_limit, enforce_signup_limit
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -32,3 +32,13 @@ def login(body: LoginRequest, request: Request, session: Session = Depends(get_s
 @router.get("/me", response_model=UserRead)
 def me(user: User = Depends(get_current_user)) -> UserRead:
     return _user_read(user)
+
+
+@router.post("/password", status_code=204)
+def update_password(
+    body: PasswordChange,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> None:
+    enforce_password_change_limit(str(user.id))
+    change_password(session, user, body.current_password, body.new_password)

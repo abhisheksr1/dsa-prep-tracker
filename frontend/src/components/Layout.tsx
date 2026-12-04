@@ -9,6 +9,7 @@ const NAV = [
   { to: "/due", label: "Due today", icon: ClockIcon },
   { to: "/roadmap", label: "Study plans", icon: PathIcon },
   { to: "/dashboard", label: "Progress", icon: ChartIcon },
+  { to: "/account", label: "Account", icon: KeyIcon },
 ];
 
 export function Layout() {
@@ -99,6 +100,15 @@ function PathIcon() {
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <path d="M4 19V5M4 19h4a4 4 0 0 0 4-4V9a4 4 0 0 1 4-4h4" />
       <path d="M16 5l4 0 0 4" />
+    </svg>
+  );
+}
+
+function KeyIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="8" cy="15" r="4" />
+      <path d="M11 12l9-9M16 7l3 3M14 5l2 2" />
     </svg>
   );
 }

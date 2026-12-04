@@ -78,6 +78,16 @@ def enforce_signup_limit(request: Request) -> None:
     )
 
 
+def enforce_password_change_limit(user_id: str) -> None:
+    settings = get_settings()
+    _enforce(
+        f"password:{user_id}",
+        settings.login_rate_limit,
+        settings.login_rate_window_seconds,
+        "Too many password change attempts. Try again later.",
+    )
+
+
 def enforce_login_limit(request: Request, email: str) -> None:
     settings = get_settings()
     address = client_address(request)

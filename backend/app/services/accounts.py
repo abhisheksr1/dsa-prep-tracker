@@ -38,6 +38,16 @@ def authenticate(session: Session, email: str, password: str) -> User:
     return user
 
 
+def change_password(session: Session, user: User, current_password: str, new_password: str) -> None:
+    if not verify_password(current_password, user.password_hash):
+        raise AppError("Current password is incorrect.", status_code=401)
+    if current_password == new_password:
+        raise AppError("Choose a different password.", status_code=422)
+    user.password_hash = hash_password(new_password)
+    session.add(user)
+    session.commit()
+
+
 def require_owned_ids(found: list, requested: list[UUID], label: str) -> None:
     if len(found) != len(set(requested)):
         raise AppError(f"Unknown {label}.", status_code=422)

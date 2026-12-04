@@ -285,6 +285,8 @@ input[type="radio"] {
 }
 .muted { color: var(--muted); }
 .error { color: var(--danger); margin: 0; }
+.ok { color: var(--easy); margin: 0; }
+.account-form { max-width: 28rem; }
 .import-panel { margin: 0 0 1rem; }
 .import-errors { margin: 0.4rem 0 0; padding-left: 1.1rem; color: var(--danger); }
 

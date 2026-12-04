@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { Layout } from "./components/Layout";
+import { Account } from "./pages/Account";
 import { Dashboard } from "./pages/Dashboard";
 import { DueToday } from "./pages/DueToday";
 import { Login } from "./pages/Login";
@@ -30,6 +31,7 @@ export function App() {
             <Route path="/due" element={<DueToday />} />
             <Route path="/roadmap" element={<RoadmapPage />} />
             <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/account" element={<Account />} />
           </Route>
         </Routes>
       </BrowserRouter>

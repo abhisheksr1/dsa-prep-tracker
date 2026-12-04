@@ -26,6 +26,47 @@ def test_register_login_and_me():
     assert duplicate.status_code == 409
 
 
+def test_change_password_replaces_the_login_password():
+    http = client()
+    headers = auth_header("changer@example.com")
+    missing = http.post("/api/auth/password", json={"current_password": "password123", "new_password": "new-password"})
+    assert missing.status_code == 401
+
+    wrong = http.post(
+        "/api/auth/password",
+        headers=headers,
+        json={"current_password": "not-the-password", "new_password": "new-password"},
+    )
+    assert wrong.status_code == 401
+    assert wrong.json()["detail"] == "Current password is incorrect."
+
+    same = http.post(
+        "/api/auth/password",
+        headers=headers,
+        json={"current_password": "password123", "new_password": "password123"},
+    )
+    assert same.status_code == 422
+
+    short = http.post(
+        "/api/auth/password",
+        headers=headers,
+        json={"current_password": "password123", "new_password": "short"},
+    )
+    assert short.status_code == 422
+
+    changed = http.post(
+        "/api/auth/password",
+        headers=headers,
+        json={"current_password": "password123", "new_password": "new-password"},
+    )
+    assert changed.status_code == 204
+
+    old_login = http.post("/api/auth/login", json={"email": "changer@example.com", "password": "password123"})
+    assert old_login.status_code == 401
+    new_login = http.post("/api/auth/login", json={"email": "changer@example.com", "password": "new-password"})
+    assert new_login.status_code == 200
+
+
 def test_question_bank_and_good_review_schedules_one_day():
     headers = auth_header("reviewer@example.com")
     http = client()
