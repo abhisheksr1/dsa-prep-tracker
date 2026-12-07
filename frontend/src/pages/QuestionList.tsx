@@ -88,13 +88,12 @@ function MultiFilter({
               </label>
             );
           })}
+          <p className="muted">Only problems that include all of these</p>
           {selected.length > 0 ? (
             <button type="button" className="text" onClick={() => onChange([])}>
               Clear
             </button>
-          ) : (
-            <p className="muted">Any selected {label.toLowerCase()} match</p>
-          )}
+          ) : null}
         </div>
       ) : null}
     </div>

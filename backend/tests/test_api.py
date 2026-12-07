@@ -362,7 +362,7 @@ def test_csv_import_adds_rows_to_the_company_plan():
     assert body["roadmap"]["items"][1]["question"]["step"] == "First attempt"
 
 
-def test_question_list_filters_any_of_several_tags_and_companies():
+def test_question_list_requires_every_selected_tag_and_company():
     headers = auth_header("filters@example.com")
     http = client()
     tags = [
@@ -393,22 +393,29 @@ def test_question_list_filters_any_of_several_tags_and_companies():
     add("Coin Change", [tags[2]], [companies[2]])
     add("Course Schedule", [tags[0], tags[1]], [companies[0], companies[1]])
 
-    either_topic = http.get("/api/questions", headers=headers, params=[("tag", tags[0]), ("tag", tags[1])])
-    assert {item["title"] for item in either_topic.json()} == {"Two Sum", "Clone Graph", "Course Schedule"}
+    both_topics = http.get("/api/questions", headers=headers, params=[("tag", tags[0]), ("tag", tags[1])])
+    assert {item["title"] for item in both_topics.json()} == {"Course Schedule"}
 
-    either_company = http.get(
+    both_companies = http.get(
+        "/api/questions",
+        headers=headers,
+        params=[("company_id", companies[0]), ("company_id", companies[1])],
+    )
+    assert {item["title"] for item in both_companies.json()} == {"Course Schedule"}
+
+    missing_pair = http.get(
         "/api/questions",
         headers=headers,
         params=[("company_id", companies[1]), ("company_id", companies[2])],
     )
-    assert {item["title"] for item in either_company.json()} == {"Clone Graph", "Coin Change", "Course Schedule"}
+    assert missing_pair.json() == []
 
-    both = http.get(
+    topic_and_company = http.get(
         "/api/questions",
         headers=headers,
         params=[("tag", tags[0]), ("company_id", companies[1])],
     )
-    assert {item["title"] for item in both.json()} == {"Course Schedule"}
+    assert {item["title"] for item in topic_and_company.json()} == {"Course Schedule"}
 
     single = http.get("/api/questions", headers=headers, params={"tag": tags[2]})
     assert [item["title"] for item in single.json()] == ["Coin Change"]

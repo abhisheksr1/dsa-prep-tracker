@@ -141,6 +141,18 @@ def delete_question(session: Session, user: User, question_id: UUID) -> None:
     session.commit()
 
 
+def _require_every(statement, question_column, value_column, ids: list[UUID] | None):
+    if not ids:
+        return statement
+    for item_id in dict.fromkeys(ids):
+        statement = statement.where(
+            select(question_column)
+            .where(question_column == Question.id, value_column == item_id)
+            .exists()
+        )
+    return statement
+
+
 def list_questions(
     session: Session,
     user: User,
@@ -156,18 +168,12 @@ def list_questions(
         statement = statement.where(col(Question.title).ilike(f"%{q.strip()}%"))
     if difficulty is not None:
         statement = statement.where(Question.difficulty == difficulty)
-    if tag_ids:
-        statement = statement.where(
-            select(QuestionTag.question_id)
-            .where(QuestionTag.question_id == Question.id, col(QuestionTag.tag_id).in_(tag_ids))
-            .exists()
-        )
-    if company_ids:
-        statement = statement.where(
-            select(QuestionCompany.question_id)
-            .where(QuestionCompany.question_id == Question.id, col(QuestionCompany.company_id).in_(company_ids))
-            .exists()
-        )
+    statement = _require_every(
+        statement, QuestionTag.question_id, QuestionTag.tag_id, tag_ids
+    )
+    statement = _require_every(
+        statement, QuestionCompany.question_id, QuestionCompany.company_id, company_ids
+    )
     if due:
         statement = statement.join(ReviewState, ReviewState.question_id == Question.id).where(
             ReviewState.due_at <= end_of_local_day(user)
