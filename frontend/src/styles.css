@@ -306,12 +306,54 @@ input[type="radio"] {
   align-items: center;
 }
 .filters > input,
-.filters > select {
+.filters > select,
+.filters > .multi-filter {
   width: auto;
   flex: 1 1 11rem;
   min-width: 9.5rem;
   max-width: 16rem;
 }
+.multi-filter { position: relative; }
+.multi-filter-button {
+  width: 100%;
+  height: 2.5rem;
+  justify-content: flex-start;
+  text-align: left;
+  border: 1px solid var(--border);
+  background-color: var(--bg);
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: calc(100% - 1rem) 50%, calc(100% - 0.68rem) 50%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  border-radius: 8px;
+  padding: 0.55rem 2rem 0.55rem 0.7rem;
+  color: var(--text);
+  font-weight: 450;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.multi-filter-button:hover { border-color: var(--accent); }
+.multi-filter-menu {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 0.3rem);
+  left: 0;
+  min-width: 100%;
+  max-height: 16rem;
+  overflow: auto;
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.55rem 0.65rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+}
+.multi-filter-menu .check { font-size: 0.92rem; }
+.multi-filter-menu .muted { font-size: 0.8rem; margin: 0; }
 .filters > .check {
   flex: 0 0 auto;
   height: 2.5rem;

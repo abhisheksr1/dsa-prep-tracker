@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, Form, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile
 from sqlmodel import Session
 
 from app.api.deps import get_current_user
@@ -36,8 +36,8 @@ router = APIRouter(prefix="/questions", tags=["questions"])
 def get_questions(
     q: str | None = None,
     difficulty: str | None = None,
-    tag: UUID | None = None,
-    company_id: UUID | None = None,
+    tag: list[UUID] | None = Query(default=None),
+    company_id: list[UUID] | None = Query(default=None),
     due: bool = False,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
@@ -51,8 +51,8 @@ def get_questions(
         user,
         q=q,
         difficulty=parsed,
-        tag_id=tag,
-        company_id=company_id,
+        tag_ids=tag,
+        company_ids=company_id,
         due=due,
     )
     return serialize_questions(session, user, questions, include_logs=False)

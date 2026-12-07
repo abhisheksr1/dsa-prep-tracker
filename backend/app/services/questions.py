@@ -147,8 +147,8 @@ def list_questions(
     *,
     q: str | None,
     difficulty: Difficulty | None,
-    tag_id: UUID | None,
-    company_id: UUID | None,
+    tag_ids: list[UUID] | None,
+    company_ids: list[UUID] | None,
     due: bool,
 ) -> list[Question]:
     statement = select(Question).where(Question.user_id == user.id)
@@ -156,11 +156,17 @@ def list_questions(
         statement = statement.where(col(Question.title).ilike(f"%{q.strip()}%"))
     if difficulty is not None:
         statement = statement.where(Question.difficulty == difficulty)
-    if tag_id is not None:
-        statement = statement.join(QuestionTag, QuestionTag.question_id == Question.id).where(QuestionTag.tag_id == tag_id)
-    if company_id is not None:
-        statement = statement.join(QuestionCompany, QuestionCompany.question_id == Question.id).where(
-            QuestionCompany.company_id == company_id
+    if tag_ids:
+        statement = statement.where(
+            select(QuestionTag.question_id)
+            .where(QuestionTag.question_id == Question.id, col(QuestionTag.tag_id).in_(tag_ids))
+            .exists()
+        )
+    if company_ids:
+        statement = statement.where(
+            select(QuestionCompany.question_id)
+            .where(QuestionCompany.question_id == Question.id, col(QuestionCompany.company_id).in_(company_ids))
+            .exists()
         )
     if due:
         statement = statement.join(ReviewState, ReviewState.question_id == Question.id).where(

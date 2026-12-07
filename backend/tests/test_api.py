@@ -362,6 +362,58 @@ def test_csv_import_adds_rows_to_the_company_plan():
     assert body["roadmap"]["items"][1]["question"]["step"] == "First attempt"
 
 
+def test_question_list_filters_any_of_several_tags_and_companies():
+    headers = auth_header("filters@example.com")
+    http = client()
+    tags = [
+        http.post("/api/tags", headers=headers, json={"name": name}).json()["id"]
+        for name in ("Array", "Graph", "DP")
+    ]
+    companies = [
+        http.post("/api/companies", headers=headers, json={"name": name}).json()["id"]
+        for name in ("Google", "Meta", "Stripe")
+    ]
+
+    def add(title: str, tag_ids: list[str], company_ids: list[str]) -> None:
+        created = http.post(
+            "/api/questions",
+            headers=headers,
+            json={
+                "title": title,
+                "url": f"https://example.com/{title.lower().replace(' ', '-')}",
+                "difficulty": "easy",
+                "tag_ids": tag_ids,
+                "company_ids": company_ids,
+            },
+        )
+        assert created.status_code == 201, created.text
+
+    add("Two Sum", [tags[0]], [companies[0]])
+    add("Clone Graph", [tags[1]], [companies[1]])
+    add("Coin Change", [tags[2]], [companies[2]])
+    add("Course Schedule", [tags[0], tags[1]], [companies[0], companies[1]])
+
+    either_topic = http.get("/api/questions", headers=headers, params=[("tag", tags[0]), ("tag", tags[1])])
+    assert {item["title"] for item in either_topic.json()} == {"Two Sum", "Clone Graph", "Course Schedule"}
+
+    either_company = http.get(
+        "/api/questions",
+        headers=headers,
+        params=[("company_id", companies[1]), ("company_id", companies[2])],
+    )
+    assert {item["title"] for item in either_company.json()} == {"Clone Graph", "Coin Change", "Course Schedule"}
+
+    both = http.get(
+        "/api/questions",
+        headers=headers,
+        params=[("tag", tags[0]), ("company_id", companies[1])],
+    )
+    assert {item["title"] for item in both.json()} == {"Course Schedule"}
+
+    single = http.get("/api/questions", headers=headers, params={"tag": tags[2]})
+    assert [item["title"] for item in single.json()] == ["Coin Change"]
+
+
 def test_frontend_files_and_client_routes(tmp_path, monkeypatch):
     index = tmp_path / "index.html"
     index.write_text("<!doctype html><title>prep</title>")

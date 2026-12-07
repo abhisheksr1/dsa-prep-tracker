@@ -1,4 +1,4 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { ApiError, api, formatWhen } from "../api/client";
@@ -20,12 +20,93 @@ async function resolveCompanyId(selectedId: string, typedName: string): Promise<
   }
 }
 
+function MultiFilter({
+  label,
+  emptyLabel,
+  items,
+  selected,
+  onChange,
+}: {
+  label: string;
+  emptyLabel: string;
+  items: { id: string; name: string }[];
+  selected: string[];
+  onChange: (ids: string[]) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function onPointerDown(event: PointerEvent) {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  const summary =
+    selected.length === 0
+      ? emptyLabel
+      : selected.length === 1
+        ? (items.find((item) => item.id === selected[0])?.name ?? `1 ${label.toLowerCase()}`)
+        : `${selected.length} ${label.toLowerCase()}`;
+
+  return (
+    <div className={`multi-filter${open ? " open" : ""}`} ref={root}>
+      <button
+        type="button"
+        className="multi-filter-button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        {summary}
+      </button>
+      {open ? (
+        <div className="multi-filter-menu" role="listbox" aria-multiselectable="true" aria-label={label}>
+          {items.length === 0 ? <p className="muted">No {label.toLowerCase()} yet</p> : null}
+          {items.map((item) => {
+            const active = selected.includes(item.id);
+            return (
+              <label className="check" key={item.id}>
+                <input
+                  type="checkbox"
+                  checked={active}
+                  onChange={() =>
+                    onChange(active ? selected.filter((id) => id !== item.id) : [...selected, item.id])
+                  }
+                />
+                {item.name}
+              </label>
+            );
+          })}
+          {selected.length > 0 ? (
+            <button type="button" className="text" onClick={() => onChange([])}>
+              Clear
+            </button>
+          ) : (
+            <p className="muted">Any selected {label.toLowerCase()} match</p>
+          )}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function QuestionList() {
   const [q, setQ] = useState("");
   const [difficulty, setDifficulty] = useState("");
-  const [tag, setTag] = useState("");
+  const [tagIds, setTagIds] = useState<string[]>([]);
   const [due, setDue] = useState(false);
-  const [company, setCompany] = useState("");
+  const [companyIds, setCompanyIds] = useState<string[]>([]);
   const [importOpen, setImportOpen] = useState(false);
   const [importError, setImportError] = useState("");
   const [importResult, setImportResult] = useState<QuestionImportResult | null>(null);
@@ -35,13 +116,13 @@ export function QuestionList() {
   const tags = useQuery({ queryKey: ["tags"], queryFn: () => api<Tag[]>("/api/tags") });
   const companies = useQuery({ queryKey: ["companies"], queryFn: () => api<Company[]>("/api/companies") });
   const questions = useQuery({
-    queryKey: ["questions", q, difficulty, tag, company, due],
+    queryKey: ["questions", q, difficulty, tagIds, companyIds, due],
     queryFn: () => {
       const params = new URLSearchParams();
       if (q) params.set("q", q);
       if (difficulty) params.set("difficulty", difficulty);
-      if (tag) params.set("tag", tag);
-      if (company) params.set("company_id", company);
+      for (const id of tagIds) params.append("tag", id);
+      for (const id of companyIds) params.append("company_id", id);
       if (due) params.set("due", "true");
       const query = params.toString();
       return api<Question[]>(`/api/questions${query ? `?${query}` : ""}`);
@@ -153,22 +234,20 @@ export function QuestionList() {
           <option value="medium">Medium</option>
           <option value="hard">Hard</option>
         </select>
-        <select value={tag} onChange={(event) => setTag(event.target.value)}>
-          <option value="">All tags</option>
-          {tags.data?.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.name}
-            </option>
-          ))}
-        </select>
-        <select value={company} onChange={(event) => setCompany(event.target.value)}>
-          <option value="">All companies</option>
-          {companies.data?.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.name}
-            </option>
-          ))}
-        </select>
+        <MultiFilter
+          label="Tags"
+          emptyLabel="All tags"
+          items={tags.data ?? []}
+          selected={tagIds}
+          onChange={setTagIds}
+        />
+        <MultiFilter
+          label="Companies"
+          emptyLabel="All companies"
+          items={companies.data ?? []}
+          selected={companyIds}
+          onChange={setCompanyIds}
+        />
         <label className="check">
           <input type="checkbox" checked={due} onChange={(event) => setDue(event.target.checked)} />
           Due
