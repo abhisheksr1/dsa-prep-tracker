@@ -392,6 +392,10 @@ def test_question_list_requires_every_selected_tag_and_company():
     add("Clone Graph", [tags[1]], [companies[1]])
     add("Coin Change", [tags[2]], [companies[2]])
     add("Course Schedule", [tags[0], tags[1]], [companies[0], companies[1]])
+    add("Merge Intervals", [tags[0]], [companies[0], companies[1], companies[2]])
+
+    adobe_like = http.get("/api/questions", headers=headers, params={"company_id": companies[0]})
+    assert {item["title"] for item in adobe_like.json()} == {"Two Sum", "Course Schedule", "Merge Intervals"}
 
     both_topics = http.get("/api/questions", headers=headers, params=[("tag", tags[0]), ("tag", tags[1])])
     assert {item["title"] for item in both_topics.json()} == {"Course Schedule"}
@@ -401,21 +405,21 @@ def test_question_list_requires_every_selected_tag_and_company():
         headers=headers,
         params=[("company_id", companies[0]), ("company_id", companies[1])],
     )
-    assert {item["title"] for item in both_companies.json()} == {"Course Schedule"}
+    assert {item["title"] for item in both_companies.json()} == {"Course Schedule", "Merge Intervals"}
 
     missing_pair = http.get(
         "/api/questions",
         headers=headers,
         params=[("company_id", companies[1]), ("company_id", companies[2])],
     )
-    assert missing_pair.json() == []
+    assert {item["title"] for item in missing_pair.json()} == {"Merge Intervals"}
 
     topic_and_company = http.get(
         "/api/questions",
         headers=headers,
         params=[("tag", tags[0]), ("company_id", companies[1])],
     )
-    assert {item["title"] for item in topic_and_company.json()} == {"Course Schedule"}
+    assert {item["title"] for item in topic_and_company.json()} == {"Course Schedule", "Merge Intervals"}
 
     single = http.get("/api/questions", headers=headers, params={"tag": tags[2]})
     assert [item["title"] for item in single.json()] == ["Coin Change"]

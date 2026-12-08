@@ -88,7 +88,7 @@ function MultiFilter({
               </label>
             );
           })}
-          <p className="muted">Only problems that include all of these</p>
+          <p className="muted">Includes problems that have every selection, even if they have others too</p>
           {selected.length > 0 ? (
             <button type="button" className="text" onClick={() => onChange([])}>
               Clear
@@ -260,20 +260,21 @@ export function QuestionList() {
               <th>Title</th>
               <th>Difficulty</th>
               <th>Topics</th>
+              <th>Companies</th>
               <th>Next review</th>
             </tr>
           </thead>
           <tbody>
             {questions.isLoading ? (
               <tr>
-                <td colSpan={5} className="empty">
+                <td colSpan={6} className="empty">
                   Loading problems…
                 </td>
               </tr>
             ) : null}
             {questions.data?.length === 0 ? (
               <tr>
-                <td colSpan={5} className="empty">
+                <td colSpan={6} className="empty">
                   No problems yet. Add the first one you solved.
                 </td>
               </tr>
@@ -307,6 +308,16 @@ export function QuestionList() {
                       </span>
                     ))}
                     {question.tags.length > 3 ? <span className="muted">+{question.tags.length - 3}</span> : null}
+                  </div>
+                </td>
+                <td>
+                  <div className="topic-row">
+                    {question.companies.length === 0 ? <span className="muted">—</span> : null}
+                    {question.companies.map((item) => (
+                      <span className="pill" key={item.id}>
+                        {item.name}
+                      </span>
+                    ))}
                   </div>
                 </td>
                 <td className="muted">{formatWhen(question.review_state?.due_at ?? null)}</td>
