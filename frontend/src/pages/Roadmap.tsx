@@ -180,7 +180,7 @@ export function RoadmapPage() {
                 This plan runs {formatDay(schedule.started_on)} to {formatDay(schedule.ends_on)}.
               </p>
             ) : (
-              <p className="muted">No finish window yet. Reviews use the usual 1, 7, and 30 day ladder.</p>
+              <p className="muted">No finish window yet. A first review is 3 days for Hard, 7 for Good, and 15 for Easy.</p>
             )}
             {scheduleError ? <p className="error">{scheduleError}</p> : null}
             <div className="actions">

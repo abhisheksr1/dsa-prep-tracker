@@ -1,8 +1,8 @@
 """SM-2 style scheduler.
 
 The function is pure: it does not read the clock or the database.
-The caller passes `now`. The first three successful reviews use a fixed
-ladder (1, 7, 30 days). Later Good reviews use previous interval × ease.
+The caller passes `now`. The first review is 3 days for Hard, 7 for Good, and 15 for Easy.
+Later Good reviews use a fixed ladder (7, 30 days), then previous interval × ease.
 """
 
 from __future__ import annotations
@@ -14,6 +14,9 @@ from enum import Enum
 INITIAL_EASE = 2.5
 MIN_EASE = 1.3
 LEARNING_STEPS = (1, 7, 30)
+FIRST_HARD_DAYS = 3
+FIRST_GOOD_DAYS = 7
+FIRST_EASY_DAYS = 15
 HARD_INTERVAL_FACTOR = 1.2
 EASY_BONUS = 1.3
 
@@ -95,7 +98,7 @@ def _schedule_learning(
     state: CardState, rating: Rating, ease: float, now: datetime
 ) -> ScheduleResult:
     if rating == Rating.hard:
-        interval = 1 if state.repetitions == 0 else LEARNING_STEPS[state.repetitions - 1]
+        interval = FIRST_HARD_DAYS if state.repetitions == 0 else LEARNING_STEPS[state.repetitions - 1]
         return ScheduleResult(
             ease=ease,
             interval_days=interval,
@@ -106,7 +109,7 @@ def _schedule_learning(
 
     if rating == Rating.good:
         repetitions = state.repetitions + 1
-        interval = LEARNING_STEPS[repetitions - 1]
+        interval = FIRST_GOOD_DAYS if state.repetitions == 0 else LEARNING_STEPS[repetitions - 1]
         return ScheduleResult(
             ease=ease,
             interval_days=interval,
@@ -116,7 +119,13 @@ def _schedule_learning(
         )
 
     if state.repetitions == 0:
-        return ScheduleResult(ease=ease, interval_days=7, repetitions=2, lapses=state.lapses, due_at=_due(now, 7))
+        return ScheduleResult(
+            ease=ease,
+            interval_days=FIRST_EASY_DAYS,
+            repetitions=2,
+            lapses=state.lapses,
+            due_at=_due(now, FIRST_EASY_DAYS),
+        )
     if state.repetitions == 1:
         return ScheduleResult(ease=ease, interval_days=30, repetitions=3, lapses=state.lapses, due_at=_due(now, 30))
 

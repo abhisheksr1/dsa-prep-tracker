@@ -16,10 +16,10 @@ def _state(**kwargs) -> CardState:
 @pytest.mark.parametrize(
     ("state", "rating", "repetitions", "interval", "ease", "lapses"),
     [
-        (_state(), Rating.good, 1, 1, 2.5, 0),
-        (_state(), Rating.hard, 0, 1, 2.35, 0),
+        (_state(), Rating.good, 1, 7, 2.5, 0),
+        (_state(), Rating.hard, 0, 3, 2.35, 0),
         (_state(), Rating.again, 0, 1, 2.3, 1),
-        (_state(), Rating.easy, 2, 7, 2.65, 0),
+        (_state(), Rating.easy, 2, 15, 2.65, 0),
         (_state(repetitions=1, interval_days=1), Rating.good, 2, 7, 2.5, 0),
         (_state(repetitions=1, interval_days=1), Rating.hard, 1, 1, 2.35, 0),
         (_state(repetitions=1, interval_days=1), Rating.easy, 3, 30, 2.65, 0),
@@ -64,7 +64,7 @@ def test_again_cannot_push_ease_below_floor():
 
 def test_good_ladder_then_graduated_interval():
     state = _state()
-    expected = [1, 7, 30]
+    expected = [7, 7, 30]
     for step in expected:
         result = schedule_review(state, Rating.good, NOW)
         assert result.interval_days == step

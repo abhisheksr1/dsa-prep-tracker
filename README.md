@@ -42,7 +42,7 @@ Open `http://localhost:5173`. The dev server proxies `/api` to `http://127.0.0.1
 
 ## Schedule
 
-The first three successful reviews use a fixed ladder: 1 day, 7 days, then 30 days. From the fourth Good review on, the interval is the previous interval times the ease factor. Ease starts at 2.5 and moves with Again / Hard / Good / Easy the way Anki’s SM-2 variant does. Again restarts the ladder at 1 day.
+A first review is due in 3 days for Hard, 7 days for Good, and 15 days for Easy. Later Good reviews use 7 days, then 30 days, then the previous interval times the ease factor. Ease starts at 2.5 and moves with Again / Hard / Good / Easy the way Anki’s SM-2 variant does. Again restarts the ladder at 1 day.
 
 ## Daily digest
 

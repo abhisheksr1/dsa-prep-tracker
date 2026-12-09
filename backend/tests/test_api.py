@@ -101,12 +101,12 @@ def test_question_bank_and_good_review_schedules_one_day():
     )
     assert review.status_code == 200, review.text
     body = review.json()
-    assert body["review_state"]["interval_days"] == 1
+    assert body["review_state"]["interval_days"] == 7
     assert body["review_state"]["repetitions"] == 1
     due_at = datetime.fromisoformat(body["review_state"]["due_at"])
     if due_at.tzinfo is None:
         due_at = due_at.replace(tzinfo=timezone.utc)
-    assert before + timedelta(hours=23) <= due_at <= before + timedelta(hours=25)
+    assert before + timedelta(days=7) - timedelta(minutes=1) <= due_at <= before + timedelta(days=7, minutes=1)
 
     listed = http.get("/api/questions", headers=headers, params={"tag": tag.json()["id"]})
     assert listed.status_code == 200
@@ -330,7 +330,7 @@ def test_company_plan_revisions_replace_the_fixed_ladder():
     assert review()["interval_days"] == 30
     finished = review()
     assert finished["due_at"] is None
-    assert review()["interval_days"] == 1
+    assert review()["interval_days"] == 7
 
 
 def test_csv_import_adds_rows_to_the_company_plan():

@@ -3,6 +3,9 @@ import type { Rating, ReviewState } from "./api/types";
 const INITIAL_EASE = 2.5;
 const MIN_EASE = 1.3;
 const LEARNING_STEPS = [1, 7, 30];
+const FIRST_HARD_DAYS = 3;
+const FIRST_GOOD_DAYS = 7;
+const FIRST_EASY_DAYS = 15;
 const HARD_INTERVAL_FACTOR = 1.2;
 const EASY_BONUS = 1.3;
 
@@ -30,9 +33,9 @@ export function nextIntervalDays(state: ReviewState | null, rating: Rating): num
   if (rating === "again") return 1;
 
   if (repetitions < 3) {
-    if (rating === "hard") return repetitions === 0 ? 1 : LEARNING_STEPS[repetitions - 1];
-    if (rating === "good") return LEARNING_STEPS[repetitions];
-    if (repetitions === 0) return 7;
+    if (rating === "hard") return repetitions === 0 ? FIRST_HARD_DAYS : LEARNING_STEPS[repetitions - 1];
+    if (rating === "good") return repetitions === 0 ? FIRST_GOOD_DAYS : LEARNING_STEPS[repetitions];
+    if (repetitions === 0) return FIRST_EASY_DAYS;
     if (repetitions === 1) return 30;
     return Math.max(1, roundHalfEven(30 * ease * EASY_BONUS));
   }
