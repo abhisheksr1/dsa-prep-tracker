@@ -88,6 +88,25 @@ def enforce_password_change_limit(user_id: str) -> None:
     )
 
 
+def enforce_resend_limit(request: Request, email: str) -> None:
+    settings = get_settings()
+    address = client_address(request)
+    identity = email.strip().lower()[:255]
+    message = "Too many confirmation emails. Try again later."
+    _enforce(
+        f"resend-ip:{address}",
+        settings.login_rate_limit,
+        settings.login_rate_window_seconds,
+        message,
+    )
+    _enforce(
+        f"resend-email:{identity}",
+        settings.login_rate_limit,
+        settings.login_rate_window_seconds,
+        message,
+    )
+
+
 def enforce_login_limit(request: Request, email: str) -> None:
     settings = get_settings()
     address = client_address(request)

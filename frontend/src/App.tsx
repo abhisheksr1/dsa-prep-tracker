@@ -5,6 +5,7 @@ import { Account } from "./pages/Account";
 import { Dashboard } from "./pages/Dashboard";
 import { DueToday } from "./pages/DueToday";
 import { Login } from "./pages/Login";
+import { VerifyEmail } from "./pages/VerifyEmail";
 import { QuestionDetail } from "./pages/QuestionDetail";
 import { QuestionForm } from "./pages/QuestionForm";
 import { QuestionList } from "./pages/QuestionList";
@@ -22,6 +23,7 @@ export function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<Login />} />
+          <Route path="/verify-email" element={<VerifyEmail />} />
           <Route element={<Layout />}>
             <Route path="/" element={<Navigate to="/questions" replace />} />
             <Route path="/questions" element={<QuestionList />} />

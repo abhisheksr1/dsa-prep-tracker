@@ -49,6 +49,9 @@ def run_daily_digest(
     result = DigestRun()
     users = session.exec(select(User)).all()
     for user in users:
+        if user.email_verified_at is None:
+            result.skipped += 1
+            continue
         zone = user_zone(user)
         local = moment.astimezone(zone)
         if not force and local.hour < user.digest_hour:

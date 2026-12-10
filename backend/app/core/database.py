@@ -40,17 +40,25 @@ def init_db() -> None:
 
 
 def _ensure_sqlite_columns() -> None:
+    # Backfill runs only in the same transaction as a successful ALTER, so a
+    # later startup does not mark newly registered users as already verified.
     statements = (
-        "ALTER TABLE companies ADD COLUMN plan_started_on DATE",
-        "ALTER TABLE companies ADD COLUMN plan_duration_days INTEGER",
-        "ALTER TABLE companies ADD COLUMN revision_count INTEGER NOT NULL DEFAULT 2",
-        "ALTER TABLE roadmap_items ADD COLUMN checkpoints_done INTEGER NOT NULL DEFAULT 0",
+        ("ALTER TABLE companies ADD COLUMN plan_started_on DATE", None),
+        ("ALTER TABLE companies ADD COLUMN plan_duration_days INTEGER", None),
+        ("ALTER TABLE companies ADD COLUMN revision_count INTEGER NOT NULL DEFAULT 2", None),
+        ("ALTER TABLE roadmap_items ADD COLUMN checkpoints_done INTEGER NOT NULL DEFAULT 0", None),
+        (
+            "ALTER TABLE users ADD COLUMN email_verified_at DATETIME",
+            "UPDATE users SET email_verified_at = created_at WHERE email_verified_at IS NULL",
+        ),
     )
     engine = get_engine()
     with engine.connect() as connection:
-        for statement in statements:
+        for statement, backfill in statements:
             try:
                 connection.execute(text(statement))
+                if backfill is not None:
+                    connection.execute(text(backfill))
                 connection.commit()
             except OperationalError:
                 connection.rollback()

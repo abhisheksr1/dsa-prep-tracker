@@ -4,7 +4,7 @@ from uuid import UUID
 from sqlmodel import Session, select
 
 from app.core.database import get_engine
-from app.models import DigestLog, ReviewState
+from app.models import DigestLog, ReviewState, User
 from app.services.digest import run_daily_digest
 from tests.conftest import auth_header, client
 
@@ -89,3 +89,37 @@ def test_hour_gate_skips_early_send():
         )
     assert "early@example.com" not in calls
     assert result.sent == 0 or "early@example.com" not in calls
+
+
+def test_digest_skips_an_unconfirmed_mailbox():
+    email = "unconfirmed-digest@example.com"
+    headers = auth_header(email)
+    http = client()
+    created = http.post(
+        "/api/questions",
+        headers=headers,
+        json={
+            "title": "Unconfirmed Islands",
+            "url": "https://leetcode.com/problems/number-of-islands/",
+            "difficulty": "medium",
+        },
+    )
+    question_id = created.json()["id"]
+    reviewed = http.post(
+        f"/api/questions/{question_id}/reviews",
+        headers=headers,
+        json={"rating": "good"},
+    )
+    assert reviewed.status_code == 200, reviewed.text
+    with Session(get_engine()) as session:
+        state = session.get(ReviewState, UUID(question_id))
+        assert state is not None
+        state.due_at = datetime.now(timezone.utc) - timedelta(hours=1)
+        user = session.exec(select(User).where(User.email == email)).one()
+        user.email_verified_at = None
+        session.add(state)
+        session.add(user)
+        session.commit()
+        calls: list[str] = []
+        run_daily_digest(session, sender=lambda to, subject, html_body: calls.append(to), force=True)
+    assert email not in calls

@@ -19,22 +19,45 @@ def normalize_email(email: str) -> str:
 
 
 def register_user(session: Session, email: str, password: str) -> User:
-    user = User(email=normalize_email(email), password_hash=hash_password(password))
+    from app.services.verification import issue_verification
+
+    cleaned = normalize_email(email)
+    existing = session.exec(select(User).where(User.email == cleaned)).first()
+    if existing is not None:
+        return _refresh_unverified(session, existing)
+    user = User(email=cleaned, password_hash=hash_password(password))
     session.add(user)
     try:
         session.commit()
-    except IntegrityError as exc:
+    except IntegrityError:
         session.rollback()
-        raise AppError("An account with that email already exists.", status_code=409) from exc
+        existing = session.exec(select(User).where(User.email == cleaned)).first()
+        if existing is None:
+            raise
+        return _refresh_unverified(session, existing)
     session.refresh(user)
+    issue_verification(session, user)
     return user
 
 
+def _refresh_unverified(session: Session, existing: User) -> User:
+    from app.services.verification import issue_verification
+
+    if existing.email_verified_at is not None:
+        raise AppError("An account with that email already exists.", status_code=409)
+    issue_verification(session, existing)
+    return existing
+
+
 def authenticate(session: Session, email: str, password: str) -> User:
+    from app.services.verification import CONFIRM_BEFORE_LOGIN
+
     cleaned = normalize_email(email)
     user = session.exec(select(User).where(User.email == cleaned)).first()
     if user is None or not verify_password(password, user.password_hash):
         raise AppError("Incorrect email or password.", status_code=401)
+    if user.email_verified_at is None:
+        raise AppError(CONFIRM_BEFORE_LOGIN, status_code=403)
     return user
 
 
